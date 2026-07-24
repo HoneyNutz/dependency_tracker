@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DepTracker{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">
+            <h2>🔍 DepTracker</h2>
+        </div>
+        <nav class="nav-links">
+            <a href="{{ url_for('web.dashboard') }}" class="{% if request.endpoint == 'web.dashboard' %}active{% endif %}">Dashboard</a>
+            <a href="{{ url_for('web.graph') }}" class="{% if request.endpoint in ['web.graph', 'web.package_graph'] %}active{% endif %}">Graph View</a>
+            <a href="{{ url_for('web.impact') }}" class="{% if request.endpoint == 'web.impact' %}active{% endif %}">Impact Analysis</a>
+            <a href="{{ url_for('web.version_analysis') }}" class="{% if request.endpoint == 'web.version_analysis' %}active{% endif %}">Version Analysis</a>
+            <a href="{{ url_for('web.policy') }}" class="{% if request.endpoint == 'web.policy' %}active{% endif %}">Allowable Versions</a>
+            <a href="{{ url_for('web.versions') }}" class="{% if request.endpoint == 'web.versions' %}active{% endif %}">Versions</a>
+        </nav>
+    </div>
+
+    <main class="main-content">
+        <header class="top-bar">
+            <h1>{% block page_title %}{% endblock %}</h1>
+        </header>
+
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

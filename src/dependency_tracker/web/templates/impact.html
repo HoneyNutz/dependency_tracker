@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Impact Analysis - DepTracker{% endblock %}
+{% block page_title %}Impact Analysis{% endblock %}
+
+{% block content %}
+<div class="impact-container">
+    <div class="card selector-card">
+        <h3>Analyze Package Removal</h3>
+        <p>Select a package to see what would happen if it were removed.</p>
+        
+        <form id="impact-form" class="impact-form">
+            <select id="impact-package-select" name="package" class="form-control" required>
+                <option value="" disabled selected>Select a package</option>
+                {% for pkg in packages %}
+                <option value="{{ pkg.name }}" {% if results and results.package_name == pkg.name %}selected{% endif %}>{{ pkg.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn primary-btn">Analyze Impact</button>
+        </form>
+    </div>
+
+    {% if results %}
+    <div class="results-grid">
+        <div class="card summary-card">
+            <h3>Analysis Report: {{ results.report.removed_package }}</h3>
+            
+            <div class="impact-stats">
+                <div class="stat-row">
+                    <span>Severity:</span>
+                    <span class="badge badge-{{ 'danger' if results.report.severity in ['high', 'critical'] else 'warning' if results.report.severity == 'medium' else 'success' }}">
+                        {{ results.report.severity|title }}
+                    </span>
+                </div>
+                <div class="stat-row">
+                    <span>Affected Packages:</span>
+                    <span><strong>{{ results.report.total_affected }}</strong></span>
+                </div>
+                <div class="stat-row">
+                    <span>Orphaned Packages:</span>
+                    <span><strong>{{ results.report.orphaned_packages|length }}</strong></span>
+                </div>
+            </div>
+            
+            {% if results.report.affected_packages %}
+            <div class="lists-section">
+                <h4>Affected Direct Dependents:</h4>
+                <ul class="package-list-inline">
+                    {% for pkg in results.report.affected_packages %}
+                    <li><span class="badge badge-outline">{{ pkg }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            
+            {% if results.report.orphaned_packages %}
+            <div class="lists-section">
+                <h4>Packages that would be orphaned:</h4>
+                <ul class="package-list-inline">
+                    {% for pkg in results.report.orphaned_packages %}
+                    <li><span class="badge badge-outline">{{ pkg }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="card graph-card">
+            <h3>Impact Visualization</h3>
+            <div class="graph-wrapper">
+                <iframe srcdoc="{{ results.graph_html|e }}" style="width: 100%; height: 600px; border: none; background-color: #0f172a; border-radius: 8px;"></iframe>
+            </div>
+        </div>
+    </div>
+    {% elif not packages %}
+    <div class="empty-state card">
+        <h3>No Data Available</h3>
+        <p>Please upload a CSV file from the dashboard to perform impact analysis.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn primary-btn">Go to Dashboard</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const form = document.getElementById('impact-form');
+        if(form) {
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const pkg = document.getElementById('impact-package-select').value;
+                if(pkg) {
+                    window.location.href = `{{ url_for('web.impact') }}?package=${encodeURIComponent(pkg)}`;
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

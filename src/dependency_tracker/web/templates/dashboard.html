@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - DepTracker{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="upload-section">
+    <div class="card upload-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <h3>Upload Dependencies</h3>
+            <a href="{{ url_for('web.download_template') }}" class="btn secondary-btn" style="font-size: 0.875rem; padding: 0.5rem 1rem;">
+                📥 Download CSV Template
+            </a>
+        </div>
+        <p>Upload a CSV file containing your direct dependencies.</p>
+        
+        <form action="{{ url_for('web.upload') }}" method="POST" enctype="multipart/form-data" id="upload-form">
+            <div class="drop-zone" id="drop-zone">
+                <p>Drag and drop your CSV file here or click to browse</p>
+                <input type="file" name="file" id="file-input" accept=".csv" class="file-input-hidden">
+                <button type="button" class="btn primary-btn" onclick="document.getElementById('file-input').click()">Select File</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if stats %}
+<div class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-value">{{ stats.get('total_packages', 0) }}</div>
+        <div class="stat-label">Total Packages</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value">{{ stats.get('direct_packages', 0) }}</div>
+        <div class="stat-label">Direct Packages</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value">{{ stats.get('transitive_packages', 0) }}</div>
+        <div class="stat-label">Transitive Packages</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value">{{ stats.get('total_edges', 0) }}</div>
+        <div class="stat-label">Dependencies (Edges)</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="tables-section">
+    {% if history %}
+    <div class="card history-card">
+        <h3>Recent Uploads</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Filename</th>
+                    <th>Package Count</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in history %}
+                <tr>
+                    <td>{{ entry.filename }}</td>
+                    <td>{{ entry.package_count }}</td>
+                    <td>{{ entry.uploaded_at }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    
+    {% if packages %}
+    <div class="card packages-card">
+        <h3>Loaded Packages</h3>
+        <div class="search-box">
+            <input type="text" id="package-search" placeholder="Filter packages...">
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Version</th>
+                    <th>Type</th>
+                </tr>
+            </thead>
+            <tbody id="package-list">
+                {% for pkg in packages %}
+                <tr class="package-item">
+                    <td><a href="{{ url_for('web.package_graph', package_name=pkg.name) }}">{{ pkg.name }}</a></td>
+                    <td>{{ pkg.version }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-accent' if pkg.is_direct else 'badge-cyan' }}">
+                            {{ 'Direct' if pkg.is_direct else 'Transitive' }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

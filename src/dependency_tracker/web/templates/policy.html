@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Allowable Versions & Solver - DepTracker{% endblock %}
+{% block page_title %}Allowable Versions Policy & Iterative Solver{% endblock %}
+
+{% block content %}
+<div class="impact-container">
+    <!-- Top Cards: Policy Import & Inline Add -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <h3>Import Policy CSV</h3>
+                <a href="{{ url_for('web.download_policy_template') }}" class="btn secondary-btn" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">
+                    📥 Policy Template CSV
+                </a>
+            </div>
+            <p style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                Upload a CSV defining version whitelists (e.g. <code>flask, &gt;=3.0.0,&lt;3.2.0</code>).
+            </p>
+
+            <form action="{{ url_for('web.policy') }}" method="POST" enctype="multipart/form-data">
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <input type="file" name="file" accept=".csv" class="form-control" style="flex: 1;" required>
+                    <button type="submit" class="btn primary-btn">Upload Policy</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Add / Update Policy Rule</h3>
+            <p style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                Define allowable version constraints for a package inline.
+            </p>
+
+            <form action="{{ url_for('web.policy') }}" method="POST" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="text" name="package_name" class="form-control" placeholder="Package name (e.g. flask)" required style="flex: 1;">
+                    <input type="text" name="specifier" class="form-control" placeholder="Specifier (e.g. >=3.0.0,<3.2.0)" required style="flex: 1;">
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="text" name="notes" class="form-control" placeholder="Notes / Environment rule (optional)" style="flex: 1;">
+                    <button type="submit" class="btn primary-btn">Save Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Active Allowable Version Policy Rules -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3>Active Allowable Version Rules ({{ policies|length }})</h3>
+            <div style="display: flex; gap: 0.5rem;">
+                {% if policies %}
+                <form action="{{ url_for('web.clear_policies') }}" method="POST" onsubmit="return confirm('Clear all policy rules?');">
+                    <button type="submit" class="btn secondary-btn" style="font-size: 0.85rem; color: var(--danger); border-color: rgba(239,68,68,0.3);">
+                        🗑️ Clear All Rules
+                    </button>
+                </form>
+                {% endif %}
+                <form action="{{ url_for('web.solve_constraints') }}" method="POST">
+                    <button type="submit" class="btn primary-btn" style="font-size: 0.9rem; background-color: var(--success); color: black; font-weight: 700;">
+                        ⚡ Run Iterative Constraint Solver
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {% if policies %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Package Name</th>
+                    <th>Allowable Version Specifier</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in policies %}
+                <tr id="rule-row-{{ loop.index }}">
+                    <td><strong>{{ p.package_name }}</strong></td>
+                    <td><code>{{ p.specifier or 'Any version' }}</code></td>
+                    <td style="color: var(--text-secondary);">{{ p.notes or '-' }}</td>
+                    <td>
+                        <button type="button" class="btn secondary-btn" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="toggleEditRule('{{ loop.index }}')">✏️ Edit</button>
+                        <form action="{{ url_for('web.delete_policy', package_name=p.package_name) }}" method="POST" style="display: inline;">
+                            <button type="submit" class="btn secondary-btn" style="padding: 0.25rem 0.5rem; font-size: 0.75rem; color: var(--danger);">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr id="edit-row-{{ loop.index }}" style="display: none; background-color: rgba(99, 102, 241, 0.08);">
+                    <form action="{{ url_for('web.policy') }}" method="POST">
+                        <input type="hidden" name="package_name" value="{{ p.package_name }}">
+                        <td><strong>{{ p.package_name }}</strong></td>
+                        <td>
+                            <input type="text" name="specifier" class="form-control" value="{{ p.specifier }}" placeholder="Specifier (e.g. >=3.0.0,<3.2.0)" style="font-size: 0.85rem; padding: 0.4rem;">
+                        </td>
+                        <td>
+                            <input type="text" name="notes" class="form-control" value="{{ p.notes }}" placeholder="Notes (optional)" style="font-size: 0.85rem; padding: 0.4rem;">
+                        </td>
+                        <td>
+                            <button type="submit" class="btn primary-btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;">Save</button>
+                            <button type="button" class="btn secondary-btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick="toggleEditRule('{{ loop.index }}')">Cancel</button>
+                        </td>
+                    </form>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+            No policy rules defined yet. Upload a Policy CSV or add rules above. The solver will attempt to resolve optimal versions for your current packages.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Solver Results Section -->
+    {% if solver_result %}
+    <div class="card">
+        <h3>Iterative Constraint Solver Results</h3>
+
+        <div class="impact-stats" style="margin-bottom: 1.5rem;">
+            <div class="stat-row">
+                <span>Solver Status:</span>
+                {% if solver_result.is_solvable %}
+                <span class="badge badge-success">✅ Conflict-Free Resolution Matrix Found</span>
+                {% else %}
+                <span class="badge badge-danger">❌ Unresolvable Policy Conflict</span>
+                {% endif %}
+            </div>
+            <div class="stat-row">
+                <span>Evaluated Combinations:</span>
+                <span><strong>{{ solver_result.total_combinations_evaluated }}</strong></span>
+            </div>
+        </div>
+
+        {% if solver_result.conflicts %}
+        <div style="margin-bottom: 1.5rem;">
+            <h4 style="color: var(--danger); margin-bottom: 0.75rem;">⚠️ Conflict Diagnostics</h4>
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                {% for c in solver_result.conflicts %}
+                <div style="background-color: rgba(239, 68, 68, 0.1); border-left: 3px solid var(--danger); padding: 0.75rem 1rem; border-radius: 0.375rem;">
+                    <div style="font-weight: 600; color: #f87171;">{{ c.description }}</div>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                        Target: <code>{{ c.target_package }}{{ c.specifier }}</code> | Actual: <code>{{ c.actual_version }}</code>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if solver_result.solution_matrix %}
+        <h4>Resolved Version Solution Matrix</h4>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Package Name</th>
+                    <th>Current Version</th>
+                    <th>Resolved Allowable Version</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in solver_result.solution_matrix %}
+                <tr>
+                    <td><strong>{{ item.package_name }}</strong></td>
+                    <td><code>{{ item.current_version or 'Not Installed' }}</code></td>
+                    <td><code>{{ item.resolved_version or 'Unresolved' }}</code></td>
+                    <td>
+                        {% if item.status == 'unchanged' %}
+                        <span class="badge badge-outline">Unchanged</span>
+                        {% elif item.status == 'upgraded' %}
+                        <span class="badge badge-success">Upgraded</span>
+                        {% elif item.status == 'downgraded' %}
+                        <span class="badge badge-warning">Downgraded</span>
+                        {% elif item.status == 'new' %}
+                        <span class="badge badge-cyan">New Dependency</span>
+                        {% else %}
+                        <span class="badge badge-danger">Unresolved</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 0.85rem; color: var(--text-secondary);">{{ item.notes }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        {% if graph_html %}
+        <div style="margin-top: 2rem;">
+            <h4>Solved Dependency Graph</h4>
+            <div class="graph-wrapper" style="margin-top: 1rem;">
+                <iframe srcdoc="{{ graph_html|e }}" style="width: 100%; height: 650px; border: none; background-color: #0f172a; border-radius: 8px;"></iframe>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function toggleEditRule(idx) {
+        const viewRow = document.getElementById(`rule-row-${idx}`);
+        const editRow = document.getElementById(`edit-row-${idx}`);
+        if (viewRow && editRow) {
+            if (editRow.style.display === 'none') {
+                editRow.style.display = 'table-row';
+                viewRow.style.display = 'none';
+            } else {
+                editRow.style.display = 'none';
+                viewRow.style.display = 'table-row';
+            }
+        }
+    }
+</script>
+{% endblock %}

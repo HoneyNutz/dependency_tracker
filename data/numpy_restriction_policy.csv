@@ -1,0 +1,2 @@
+package_name,allowable_specifier,notes
+numpy,<2.0.0,Enforce legacy numpy 1.x compatibility across all interconnected packages

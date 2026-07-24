@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Version Conflict Analysis - DepTracker{% endblock %}
+{% block page_title %}Version Conflict Analysis{% endblock %}
+
+{% block content %}
+<div class="impact-container">
+    <div class="card selector-card">
+        <h3>Simulate Version Change & Conflict Check</h3>
+        <p>Select a package and specify a proposed new version to identify dependency issues, specifier violations, and problematic packages.</p>
+        
+        <form id="version-analysis-form" class="impact-form" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+            <div style="flex: 1; min-width: 200px;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.875rem;">Select Package</label>
+                <select id="analysis-package-select" name="package" class="form-control" required>
+                    <option value="" disabled {% if not package_name %}selected{% endif %}>Select a package</option>
+                    {% for pkg in packages %}
+                    <option value="{{ pkg.name }}" {% if package_name == pkg.name %}selected{% endif %}>{{ pkg.name }} (Current: {{ pkg.version or 'unknown' }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="flex: 1; min-width: 200px;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.875rem;">Proposed Version</label>
+                <input type="text" id="analysis-version-input" name="new_version" list="version-options" class="form-control" placeholder="e.g. 3.0.0" value="{{ new_version or '' }}" required>
+                <datalist id="version-options">
+                    {% for ver in available_versions %}
+                    <option value="{{ ver }}"></option>
+                    {% endfor %}
+                </datalist>
+            </div>
+
+            <div>
+                <button type="submit" class="btn primary-btn">Simulate Change</button>
+            </div>
+        </form>
+    </div>
+
+    {% if results %}
+    <div class="results-grid">
+        <div class="card summary-card">
+            <h3>Simulation Report: {{ results.package_name }} → {{ results.new_version }}</h3>
+            
+            <div class="impact-stats">
+                <div class="stat-row">
+                    <span>Compatibility Status:</span>
+                    {% if results.report.is_compatible %}
+                    <span class="badge badge-success">✅ Compatible (0 Conflicts)</span>
+                    {% else %}
+                    <span class="badge badge-danger">❌ Incompatible ({{ results.report.conflicts|length }} Conflicts)</span>
+                    {% endif %}
+                </div>
+                <div class="stat-row">
+                    <span>Current Installed Version:</span>
+                    <span><code>{{ results.report.old_version or 'unknown' }}</code></span>
+                </div>
+                <div class="stat-row">
+                    <span>Proposed Version:</span>
+                    <span><code>{{ results.new_version }}</code></span>
+                </div>
+            </div>
+
+            {% if results.report.conflicts %}
+            <div class="lists-section" style="margin-top: 1.5rem;">
+                <h4 style="color: var(--danger); margin-bottom: 0.75rem;">⚠️ Identified Problematic Dependencies & Conflicts</h4>
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    {% for c in results.report.conflicts %}
+                    <div style="background-color: rgba(239, 68, 68, 0.1); border-left: 3px solid var(--danger); padding: 0.75rem 1rem; border-radius: 0.375rem;">
+                        <div style="font-weight: 600; color: #f87171;">{{ c.description }}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                            Constraint: <code>{{ c.target_package }}{{ c.specifier }}</code> | Active: <code>{{ c.actual_version }}</code>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if results.report.new_dependencies %}
+            <div class="lists-section">
+                <h4>New Dependencies Introduced:</h4>
+                <ul class="package-list-inline">
+                    {% for pkg in results.report.new_dependencies %}
+                    <li><span class="badge badge-cyan">+ {{ pkg }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if results.report.removed_dependencies %}
+            <div class="lists-section">
+                <h4>Dependencies No Longer Needed:</h4>
+                <ul class="package-list-inline">
+                    {% for pkg in results.report.removed_dependencies %}
+                    <li><span class="badge badge-outline">- {{ pkg }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="card graph-card">
+            <h3>Version Change Visualizer</h3>
+            <div style="margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+                🟡 Proposed Package | 🔴 Problematic Conflicting Packages | 🔵 Unaffected
+            </div>
+            <div class="graph-wrapper">
+                <iframe srcdoc="{{ results.graph_html|e }}" style="width: 100%; height: 600px; border: none; background-color: #0f172a; border-radius: 8px;"></iframe>
+            </div>
+        </div>
+    </div>
+    {% elif not packages %}
+    <div class="empty-state card">
+        <h3>No Data Available</h3>
+        <p>Please upload a CSV file from the dashboard to run version simulation analysis.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn primary-btn">Go to Dashboard</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const pkgSelect = document.getElementById('analysis-package-select');
+        const datalist = document.getElementById('version-options');
+
+        if (pkgSelect && datalist) {
+            pkgSelect.addEventListener('change', async () => {
+                const pkg = pkgSelect.value;
+                if (!pkg) return;
+                try {
+                    const res = await fetch(`{{ url_for('web.api_available_versions', package_name='') }}${encodeURIComponent(pkg)}`);
+                    if (res.ok) {
+                        const versions = await res.json();
+                        datalist.innerHTML = '';
+                        versions.forEach(v => {
+                            const opt = document.createElement('option');
+                            opt.value = v;
+                            datalist.appendChild(opt);
+                        });
+                    }
+                } catch(e) {
+                    console.error("Failed to load versions", e);
+                }
+            });
+        }
+
+        const form = document.getElementById('version-analysis-form');
+        if (form) {
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const pkg = pkgSelect.value;
+                const ver = document.getElementById('analysis-version-input').value.trim();
+                if (pkg && ver) {
+                    window.location.href = `{{ url_for('web.version_analysis') }}?package=${encodeURIComponent(pkg)}&new_version=${encodeURIComponent(ver)}`;
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

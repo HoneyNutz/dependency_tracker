@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Version Tracking - DepTracker{% endblock %}
+{% block page_title %}Version Tracking{% endblock %}
+
+{% block content %}
+{% if summary %}
+<div class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-value">{{ summary.get('total_packages', 0) }}</div>
+        <div class="stat-label">Total Packages</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value status-success">{{ summary.get('up_to_date_count', 0) }}</div>
+        <div class="stat-label">Up-to-date</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value status-danger">{{ summary.get('outdated_count', 0) }}</div>
+        <div class="stat-label">Outdated</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card versions-card">
+    {% if packages %}
+    <h3>Package Versions</h3>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Package Name</th>
+                <th>Type</th>
+                <th>Current Version</th>
+                <th>Latest Version</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pkg in packages %}
+            <tr>
+                <td>{{ pkg.name }}</td>
+                <td>
+                    <span class="badge {{ 'badge-accent' if pkg.is_direct else 'badge-cyan' }}">
+                        {{ 'Direct' if pkg.is_direct else 'Transitive' }}
+                    </span>
+                </td>
+                <td><code>{{ pkg.version }}</code></td>
+                <td><code>{{ pkg.latest_version or 'Unknown' }}</code></td>
+                <td>
+                    {% if pkg.latest_version %}
+                        {% if pkg.version == pkg.latest_version %}
+                        <span class="badge badge-success">Up-to-date</span>
+                        {% else %}
+                        <span class="badge badge-danger">Outdated</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-warning">Unknown</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <h3>No Data Available</h3>
+        <p>Please upload a CSV file from the dashboard to view version tracking.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn primary-btn">Go to Dashboard</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
