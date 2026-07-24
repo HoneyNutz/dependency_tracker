@@ -30,7 +30,7 @@ class PyPIResolver:
         else:
             url = f"https://pypi.org/pypi/{norm_name}/json"
 
-        response = self.session.get(url)
+        response = self.session.get(url, timeout=10)
         if response.status_code == 404:
             return {}
         response.raise_for_status()

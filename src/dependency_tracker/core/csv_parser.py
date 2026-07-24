@@ -15,10 +15,13 @@ def parse_csv(file_path_or_stream: str | TextIO | Any) -> list[Package]:
     """Parse CSV with columns package_name and version (optional)."""
     packages = []
     
-    # Handle file path or stream
+    # Handle file path, raw content string, or stream
     if isinstance(file_path_or_stream, str):
-        with open(file_path_or_stream, 'r', encoding='utf-8') as f:
-            content = f.read()
+        if '\n' in file_path_or_stream or '\r' in file_path_or_stream:
+            content = file_path_or_stream
+        else:
+            with open(file_path_or_stream, 'r', encoding='utf-8') as f:
+                content = f.read()
     elif hasattr(file_path_or_stream, 'read'):
         content = file_path_or_stream.read()
         if isinstance(content, bytes):

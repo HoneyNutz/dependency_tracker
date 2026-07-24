@@ -1,9 +1,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-import networkx as nx
 
 @dataclass
 class Package:
+    """Represents a Python package entity with version and metadata."""
     name: str
     version: str | None = None
     is_direct: bool = True
@@ -13,6 +13,7 @@ class Package:
 
 @dataclass
 class Dependency:
+    """Represents a directed dependency edge between a parent and child package."""
     parent_name: str
     parent_version: str | None
     child_name: str
@@ -21,6 +22,7 @@ class Dependency:
 
 @dataclass
 class ImpactReport:
+    """Summary report detailing the impact of removing a package."""
     removed_package: str
     affected_packages: list[str]
     orphaned_packages: list[str]
@@ -29,6 +31,7 @@ class ImpactReport:
 
 @dataclass
 class VersionConflict:
+    """Details a specific dependency or version constraint violation."""
     conflict_type: str  # 'parent_constraint_violated', 'requirement_unmet', 'policy_violation'
     source_package: str
     target_package: str
@@ -38,6 +41,7 @@ class VersionConflict:
 
 @dataclass
 class VersionChangeReport:
+    """Report simulating the impact and compatibility of changing a package's version."""
     package_name: str
     old_version: str | None
     new_version: str
@@ -48,12 +52,14 @@ class VersionChangeReport:
 
 @dataclass
 class AllowableConstraint:
+    """Policy constraint defining allowable version bounds for a package."""
     package_name: str
     specifier: str  # e.g. ">=3.0.0,<3.2.0"
     notes: str = ""
 
 @dataclass
 class SolutionMatrixItem:
+    """Single item in the resolved allowable package version matrix."""
     package_name: str
     current_version: str | None
     resolved_version: str | None
@@ -62,6 +68,7 @@ class SolutionMatrixItem:
 
 @dataclass
 class SolverResult:
+    """Complete result of the iterative backtrack constraint solver."""
     is_solvable: bool
     solution_matrix: list[SolutionMatrixItem] = field(default_factory=list)
     conflicts: list[VersionConflict] = field(default_factory=list)
